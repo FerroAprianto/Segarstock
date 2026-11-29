@@ -1,22 +1,29 @@
 package com.segarstok.core.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -40,14 +47,18 @@ fun SegarStokAppMain(
     val bottomNavItems = listOf(
         ScreenRoute.Dashboard,
         ScreenRoute.StockList,
+        ScreenRoute.AddBatch,
         ScreenRoute.Recommendation,
         ScreenRoute.Settings
     )
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route
+    val currentDestination = navBackStackEntry?.destination
+    val currentRoute = currentDestination?.route
 
-    val shouldShowBottomBar = currentRoute in bottomNavItems.map { it.route }
+    val shouldShowBottomBar = bottomNavItems.any { item ->
+        currentDestination?.hierarchy?.any { it.route == item.route } == true
+    }
 
     Scaffold(
         containerColor = CanvasBackground,
@@ -56,33 +67,47 @@ fun SegarStokAppMain(
                 NavigationBar(
                     containerColor = CardSurface,
                     contentColor = Slate900,
-                    tonalElevation = 0.dp,
-                    modifier = Modifier
-                        .height(64.dp)
-                        .border(1.dp, CardBorder)
+                    tonalElevation = 3.dp,
+                    modifier = Modifier.border(1.dp, CardBorder)
                 ) {
                     bottomNavItems.forEach { screen ->
-                        val isSelected = currentRoute == screen.route
+                        val isCenterTab = screen == ScreenRoute.AddBatch
+                        val isSelected = currentDestination?.hierarchy?.any { it.route == screen.route } == true
                         NavigationBarItem(
                             icon = {
-                                Icon(
-                                    imageVector = getTabIcon(screen),
-                                    contentDescription = screen.title,
-                                    modifier = Modifier.size(20.dp),
-                                    tint = if (isSelected) PrimaryTeal else Slate500
-                                )
+                                if (isCenterTab) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .clip(CircleShape)
+                                            .background(PrimaryTeal),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Add,
+                                            contentDescription = "Tambah",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                } else {
+                                    Icon(
+                                        imageVector = getTabIcon(screen),
+                                        contentDescription = screen.title,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                             },
                             label = {
                                 Text(
-                                    text = screen.title,
+                                    text = if (isCenterTab) "Tambah" else screen.title,
                                     fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) PrimaryTeal else Slate500
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                 )
                             },
                             selected = isSelected,
                             colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = PrimaryTealLight,
+                                indicatorColor = if (isCenterTab) Color.Transparent else PrimaryTealContainer,
                                 selectedIconColor = PrimaryTeal,
                                 selectedTextColor = PrimaryTeal,
                                 unselectedIconColor = Slate500,
@@ -159,8 +184,9 @@ private fun getTabIcon(screen: ScreenRoute): ImageVector {
     return when (screen) {
         ScreenRoute.Dashboard -> Icons.Outlined.Home
         ScreenRoute.StockList -> Icons.AutoMirrored.Outlined.List
-        ScreenRoute.Recommendation -> Icons.Outlined.Info
-        ScreenRoute.Settings -> Icons.Outlined.Settings
+        ScreenRoute.AddBatch -> Icons.Default.Add
+        ScreenRoute.Recommendation -> Icons.Outlined.Lightbulb
+        ScreenRoute.Settings -> Icons.Outlined.Tune
         else -> Icons.Outlined.Home
     }
 }

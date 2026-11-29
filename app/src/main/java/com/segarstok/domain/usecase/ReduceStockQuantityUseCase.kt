@@ -1,6 +1,5 @@
 package com.segarstok.domain.usecase
 
-import com.segarstok.domain.model.BatchStatus
 import com.segarstok.domain.repository.StockRepository
 
 class ReduceStockQuantityUseCase(
@@ -24,17 +23,15 @@ class ReduceStockQuantityUseCase(
             }
 
             val remainingQuantity = existing.quantity - reduceAmount
-            val newStatus = if (remainingQuantity == 0.0) {
-                BatchStatus.SOLD_OR_USED
+            if (remainingQuantity <= 0.0) {
+                repository.deleteBatch(batchId)
             } else {
-                existing.status
+                repository.updateBatchStatus(
+                    id = batchId,
+                    newStatus = existing.status,
+                    newQuantity = remainingQuantity
+                )
             }
-
-            repository.updateBatchStatus(
-                id = batchId,
-                newStatus = newStatus,
-                newQuantity = remainingQuantity
-            )
 
             Result.success(Unit)
         } catch (e: Exception) {

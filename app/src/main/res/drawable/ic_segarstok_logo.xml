@@ -1,0 +1,46 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+  <!-- Leaves (Top) -->
+  <path
+      android:fillColor="#4ADE80"
+      android:pathData="M12,3 C10,1 6,1 4,3 C6,5 9,5 12,3 Z"/>
+  <path
+      android:fillColor="#22C55E"
+      android:pathData="M12,3 C14,1 18,1 20,3 C18,5 15,5 12,3 Z"/>
+
+  <!-- Package Top Lid -->
+  <path
+      android:fillColor="#16A34A"
+      android:pathData="M3,7 L12,4 L21,7 L12,10 Z"/>
+
+  <!-- Package Front Left (White/Fresh) -->
+  <path
+      android:fillColor="#F0FDF4"
+      android:pathData="M3,7 L12,10 L12,20 L3,17 Z"/>
+
+  <!-- Package Side Right (Green) -->
+  <path
+      android:fillColor="#15803D"
+      android:pathData="M12,10 L21,7 L21,17 L12,20 Z"/>
+
+  <!-- Snowflake on Front -->
+  <path
+      android:strokeColor="#38BDF8"
+      android:strokeWidth="1.2"
+      android:strokeLineCap="round"
+      android:pathData="M7,13.5 L9,13.5 M8,12.5 L8,14.5 M7.3,12.8 L8.7,14.2 M8.7,12.8 L7.3,14.2"/>
+
+  <!-- Checkmark on Right Side -->
+  <path
+      android:strokeColor="#FFFFFF"
+      android:strokeWidth="1.8"
+      android:strokeLineCap="round"
+      android:strokeLineJoin="round"
+      android:fillColor="#000000"
+      android:pathData="M14,13.5 L16,15.5 L19,11.5"/>
+
+</vector>

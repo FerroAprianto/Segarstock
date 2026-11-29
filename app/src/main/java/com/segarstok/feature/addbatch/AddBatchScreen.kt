@@ -8,25 +8,35 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
-import com.segarstok.core.design.theme.Spacing
+import com.segarstok.core.design.theme.*
 import com.segarstok.core.ui.ViewModelFactory
 import com.segarstok.domain.model.ProductCategory
 import com.segarstok.ml.parser.CandidateConfidence
@@ -53,6 +63,11 @@ fun AddBatchScreen(
 
     var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
     var showDatePickerDialog by remember { mutableStateOf(false) }
+    var isOcrPickerExpanded by remember { mutableStateOf(true) }
+    var categoryExpanded by remember { mutableStateOf(false) }
+    var unitExpanded by remember { mutableStateOf(false) }
+
+    val unitOptions = listOf("pack", "pcs", "botol", "kg", "gram", "box")
 
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -129,12 +144,31 @@ fun AddBatchScreen(
     }
 
     Scaffold(
+        containerColor = CanvasBackground,
         topBar = {
             TopAppBar(
-                title = { Text("Tambah Batch Baru") },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Kembali",
+                            tint = Slate900
+                        )
+                    }
+                },
+                title = {
+                    Text(
+                        text = "Tambah Batch Baru",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp,
+                            color = Slate900
+                        )
+                    )
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    containerColor = CanvasBackground,
+                    titleContentColor = Slate900
                 )
             )
         },
@@ -144,286 +178,483 @@ fun AddBatchScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(Spacing.medium)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(Spacing.medium)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // OCR Scan Banner & Image Picker Section
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(Spacing.medium),
-                    horizontalAlignment = Alignment.CenterHorizontally
+            if (uiState.errorMessage != null) {
+                Surface(
+                    color = ExpiredBg,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, ExpiredBorder),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Pemindaian Label dengan ML Kit OCR",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                    Spacer(modifier = Modifier.height(Spacing.extraSmall))
-                    Text(
-                        text = "Ambil foto atau pilih gambar label produk untuk mengekstrak teks lokasi kedaluwarsa.",
+                        text = uiState.errorMessage!!,
+                        color = ExpiredText,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                        modifier = Modifier.padding(12.dp)
                     )
-                    Spacer(modifier = Modifier.height(Spacing.small))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.small)
-                    ) {
-                        Button(
-                            onClick = {
-                                val hasCameraPermission = ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.CAMERA
-                                ) == PackageManager.PERMISSION_GRANTED
-
-                                if (hasCameraPermission) {
-                                    val uri = createTempImageUri(context)
-                                    tempCameraUri = uri
-                                    cameraLauncher.launch(uri)
-                                } else {
-                                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("📷 Kamera")
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                galleryLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("🖼️ Galeri")
-                        }
-                    }
-
-                    // Display Image Preview if selected
-                    if (uiState.selectedImageUri != null) {
-                        Spacer(modifier = Modifier.height(Spacing.medium))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(180.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                        ) {
-                            AsyncImage(
-                                model = uiState.selectedImageUri,
-                                contentDescription = "Foto Label Produk",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(Spacing.small))
-                        TextButton(onClick = { viewModel.clearSelectedImage() }) {
-                            Text("Hapus Foto / Ulangi", color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-
-                    // OCR Loading State
-                    if (uiState.isOcrLoading) {
-                        Spacer(modifier = Modifier.height(Spacing.medium))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.small)
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                            Text("Mengekstrak teks label dengan ML Kit...", style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-
-                    // OCR Error Message
-                    if (uiState.ocrErrorMessage != null) {
-                        Spacer(modifier = Modifier.height(Spacing.small))
-                        Text(
-                            text = uiState.ocrErrorMessage!!,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-
-                    // OCR Raw Output Result Box
-                    if (uiState.ocrRawText != null) {
-                        Spacer(modifier = Modifier.height(Spacing.medium))
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 2.dp,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(Spacing.medium)) {
-                                Text(
-                                    text = "Teks Mentah Hasil OCR:",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(modifier = Modifier.height(Spacing.extraSmall))
-                                Text(
-                                    text = uiState.ocrRawText!!,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                Spacer(modifier = Modifier.height(Spacing.small))
-                                Text(
-                                    text = "ℹ️ Hasil OCR adalah bukti mentah. Pilih kandidat tanggal di bawah atau isi manual.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.outline
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(Spacing.medium))
-
-                        // Candidate Date Section
-                        OcrCandidateSection(
-                            dateParseResult = uiState.dateParseResult,
-                            selectedCandidate = uiState.selectedCandidate,
-                            onCandidateSelected = { candidate ->
-                                viewModel.onSelectCandidate(candidate)
-                            }
-                        )
-                    }
                 }
             }
 
-            HorizontalDivider()
-
-            Text("Form Input Batch", style = MaterialTheme.typography.titleMedium)
-
-            if (uiState.errorMessage != null) {
-                Text(
-                    text = uiState.errorMessage!!,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium
+            // Section 1: Informasi Produk
+            Text(
+                text = "Informasi Produk",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = Slate900
                 )
-            }
+            )
 
+            // Nama Produk *
             OutlinedTextField(
                 value = uiState.productName,
                 onValueChange = { viewModel.onProductNameChange(it) },
                 label = { Text("Nama Produk *") },
+                placeholder = { Text("Contoh: Ayam Cihuy") },
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = PrimaryTeal,
+                    unfocusedBorderColor = CardBorder
+                )
             )
 
-            // Category dropdown / selector
-            Text("Kategori Produk", style = MaterialTheme.typography.labelMedium)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.extraSmall)
+            // Kategori Produk Dropdown
+            ExposedDropdownMenuBox(
+                expanded = categoryExpanded,
+                onExpandedChange = { categoryExpanded = !categoryExpanded },
+                modifier = Modifier.fillMaxWidth()
             ) {
-                ProductCategory.entries.forEach { cat ->
-                    FilterChip(
-                        selected = uiState.selectedCategory == cat,
-                        onClick = { viewModel.onCategoryChange(cat) },
-                        label = { Text(cat.label, style = MaterialTheme.typography.labelMedium) }
-                    )
+                OutlinedTextField(
+                    value = uiState.selectedCategory.label,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Kategori Produk") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = PrimaryTeal,
+                        unfocusedBorderColor = CardBorder
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor()
+                )
+
+                ExposedDropdownMenu(
+                    expanded = categoryExpanded,
+                    onDismissRequest = { categoryExpanded = false }
+                ) {
+                    ProductCategory.entries.forEach { cat ->
+                        DropdownMenuItem(
+                            text = { Text(cat.label) },
+                            onClick = {
+                                viewModel.onCategoryChange(cat)
+                                categoryExpanded = false
+                            }
+                        )
+                    }
                 }
             }
 
+            // Pindai Label Kedaluwarsa Card
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = PrimaryTealLight,
+                border = BorderStroke(1.dp, PrimaryTealContainer)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(PrimaryTeal),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CameraAlt,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "Pindai Label Kedaluwarsa",
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = Slate900
+                                    )
+                                )
+                                Text(
+                                    text = "Foto label, tanggal terisi otomatis",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = Slate500
+                                    )
+                                )
+                            }
+                        }
+                        IconButton(onClick = { isOcrPickerExpanded = !isOcrPickerExpanded }) {
+                            Icon(
+                                imageVector = if (isOcrPickerExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = Slate700
+                            )
+                        }
+                    }
+
+                    if (isOcrPickerExpanded) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    val hasCameraPermission = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.CAMERA
+                                    ) == PackageManager.PERMISSION_GRANTED
+
+                                    if (hasCameraPermission) {
+                                        val uri = createTempImageUri(context)
+                                        tempCameraUri = uri
+                                        cameraLauncher.launch(uri)
+                                    } else {
+                                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text("📷 Kamera")
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    galleryLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, CardBorder),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Slate700)
+                            ) {
+                                Text("🖼️ Galeri")
+                            }
+                        }
+
+                        // Display Image Preview if selected
+                        if (uiState.selectedImageUri != null) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(160.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                            ) {
+                                AsyncImage(
+                                    model = uiState.selectedImageUri,
+                                    contentDescription = "Foto Label Produk",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            TextButton(onClick = { viewModel.clearSelectedImage() }) {
+                                Text("Hapus Foto / Ulangi", color = ExpiredText)
+                            }
+                        }
+
+                        // OCR Loading State
+                        if (uiState.isOcrLoading) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = PrimaryTeal)
+                                Text("Mengekstrak teks label dengan ML Kit...", style = MaterialTheme.typography.bodySmall, color = Slate700)
+                            }
+                        }
+
+                        if (uiState.ocrErrorMessage != null) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = uiState.ocrErrorMessage!!,
+                                color = ExpiredText,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Section 2: Hasil Pindai OCR (if OCR raw text or candidates available)
+            if (uiState.ocrRawText != null) {
+                Text(
+                    text = "Hasil Pindai OCR",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = Slate900
+                    )
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = CardSurface,
+                    border = BorderStroke(1.dp, CardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "TEKS MENTAH",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = Slate500,
+                                fontSize = 11.sp
+                            )
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = uiState.ocrRawText!!,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                color = Slate900
+                            )
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Kandidat tanggal terdeteksi",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = Slate500,
+                        fontWeight = FontWeight.Medium
+                    )
+                )
+
+                OcrCandidateSection(
+                    dateParseResult = uiState.dateParseResult,
+                    selectedCandidate = uiState.selectedCandidate,
+                    onCandidateSelected = { candidate ->
+                        viewModel.onSelectCandidate(candidate)
+                    }
+                )
+            }
+
+            // Section 3: Detail Stok
+            Text(
+                text = "Detail Stok",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = Slate900
+                )
+            )
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.small)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedTextField(
                     value = uiState.quantity,
                     onValueChange = { viewModel.onQuantityChange(it) },
                     label = { Text("Jumlah Stok *") },
-                    placeholder = { Text("10") },
+                    placeholder = { Text("Jumlah") },
                     modifier = Modifier.weight(1f),
-                    singleLine = true
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = PrimaryTeal,
+                        unfocusedBorderColor = CardBorder
+                    )
                 )
-                OutlinedTextField(
-                    value = uiState.unit,
-                    onValueChange = { viewModel.onUnitChange(it) },
-                    label = { Text("Satuan (pcs/pack/botol)") },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true
-                )
+
+                // Satuan Dropdown
+                ExposedDropdownMenuBox(
+                    expanded = unitExpanded,
+                    onExpandedChange = { unitExpanded = !unitExpanded },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    OutlinedTextField(
+                        value = uiState.unit,
+                        onValueChange = { viewModel.onUnitChange(it) },
+                        label = { Text("Satuan") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = unitExpanded) },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PrimaryTeal,
+                            unfocusedBorderColor = CardBorder
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor(),
+                        singleLine = true
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = unitExpanded,
+                        onDismissRequest = { unitExpanded = false }
+                    ) {
+                        unitOptions.forEach { opt ->
+                            DropdownMenuItem(
+                                text = { Text(opt) },
+                                onClick = {
+                                    viewModel.onUnitChange(opt)
+                                    unitExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
             }
 
-            // Expiry Date Field with Calendar Picker Icon & OCR status indicator
+            // Tanggal Kedaluwarsa *
             OutlinedTextField(
                 value = uiState.expiryDateString,
                 onValueChange = { viewModel.onExpiryDateChange(it) },
-                label = { Text("Tanggal Kedaluwarsa (YYYY-MM-DD) *") },
-                placeholder = { Text("2026-12-25") },
+                label = { Text("Tanggal Kedaluwarsa *") },
+                placeholder = { Text("YYYY-MM-DD") },
                 trailingIcon = {
                     IconButton(onClick = { showDatePickerDialog = true }) {
-                        Icon(Icons.Default.DateRange, contentDescription = "Pilih dari Kalender")
+                        Icon(Icons.Default.DateRange, contentDescription = "Pilih dari Kalender", tint = Slate500)
                     }
                 },
                 supportingText = {
                     val statusText = when (uiState.dateEntryMethod) {
                         "OCR_CONFIRMED" -> "✓ Dikonfirmasi dari OCR ML Kit"
-                        "OCR_SCANNED" -> "📌 Diproses dari OCR (belum dikonfirmasi)"
+                        "OCR_SCANNED" -> "Terisi dari OCR, belum dikonfirmasi"
                         else -> "✍️ Input manual"
                     }
-                    Text(statusText, style = MaterialTheme.typography.labelSmall)
+                    val statusColor = when (uiState.dateEntryMethod) {
+                        "OCR_CONFIRMED" -> NormalText
+                        "OCR_SCANNED" -> WarningText
+                        else -> Slate500
+                    }
+                    Text(statusText, style = MaterialTheme.typography.labelSmall, color = statusColor)
                 },
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = PrimaryTeal,
+                    unfocusedBorderColor = CardBorder
+                )
             )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.small)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedTextField(
                     value = uiState.purchasePrice,
                     onValueChange = { viewModel.onPurchasePriceChange(it) },
                     label = { Text("Harga Beli / Unit (Rp)") },
-                    placeholder = { Text("10000") },
+                    placeholder = { Text("0") },
                     modifier = Modifier.weight(1f),
-                    singleLine = true
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = PrimaryTeal,
+                        unfocusedBorderColor = CardBorder
+                    )
                 )
                 OutlinedTextField(
                     value = uiState.sellingPrice,
                     onValueChange = { viewModel.onSellingPriceChange(it) },
                     label = { Text("Harga Jual Normal (Rp)") },
-                    placeholder = { Text("15000") },
+                    placeholder = { Text("0") },
                     modifier = Modifier.weight(1f),
-                    singleLine = true
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = PrimaryTeal,
+                        unfocusedBorderColor = CardBorder
+                    )
                 )
             }
 
             OutlinedTextField(
                 value = uiState.notes,
                 onValueChange = { viewModel.onNotesChange(it) },
-                label = { Text("Catatan / Kondisi Penyimpanan (Opsional)") },
+                label = { Text("Catatan / Kondisi Penyimpanan") },
+                placeholder = { Text("Opsional") },
                 modifier = Modifier.fillMaxWidth(),
-                maxLines = 3
+                maxLines = 3,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = PrimaryTeal,
+                    unfocusedBorderColor = CardBorder
+                )
             )
 
-            Spacer(modifier = Modifier.height(Spacing.medium))
+            Spacer(modifier = Modifier.height(8.dp))
 
+            // Bottom Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.small)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(
                     onClick = onNavigateBack,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, CardBorder),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Slate700)
                 ) {
-                    Text("Batal")
+                    Text(
+                        text = "Batal",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp
+                        )
+                    )
                 }
+
                 Button(
                     onClick = { viewModel.saveBatch() },
                     enabled = !uiState.isLoading,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal)
                 ) {
                     if (uiState.isLoading) {
-                        CircularProgressIndicator(modifier = Modifier.size(Spacing.large), strokeWidth = Spacing.extraSmall)
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = Color.White)
                     } else {
-                        Text("Simpan Batch")
+                        Text(
+                            text = "Simpan Batch",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                color = Color.White
+                            )
+                        )
                     }
                 }
             }
@@ -439,16 +670,10 @@ private fun OcrCandidateSection(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Spacing.small)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         when (dateParseResult) {
             is DateParseResult.Candidates -> {
-                Text(
-                    text = "Kandidat Tanggal Terdeteksi Parser:",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-
                 dateParseResult.items.forEach { candidate ->
                     CandidateCard(
                         candidate = candidate,
@@ -459,54 +684,48 @@ private fun OcrCandidateSection(
             }
             is DateParseResult.Ambiguous -> {
                 Surface(
-                    color = MaterialTheme.colorScheme.errorContainer,
+                    color = ExpiredBg,
                     shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, ExpiredBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(Spacing.medium)) {
+                    Column(modifier = Modifier.padding(12.dp)) {
                         Text(
                             text = "⚠️ Format Tanggal Ambigu",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = ExpiredText
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = dateParseResult.reason,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer
+                            color = ExpiredText
                         )
                     }
                 }
 
-                if (dateParseResult.items.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Pilih kandidat yang paling sesuai:",
-                        style = MaterialTheme.typography.labelMedium
+                dateParseResult.items.forEach { candidate ->
+                    CandidateCard(
+                        candidate = candidate,
+                        isSelected = selectedCandidate == candidate,
+                        onSelect = { onCandidateSelected(candidate) }
                     )
-                    dateParseResult.items.forEach { candidate ->
-                        CandidateCard(
-                            candidate = candidate,
-                            isSelected = selectedCandidate == candidate,
-                            onSelect = { onCandidateSelected(candidate) }
-                        )
-                    }
                 }
             }
             is DateParseResult.NoCandidate -> {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    color = SurfaceVariantLight,
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(Spacing.medium),
+                        modifier = Modifier.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = "ℹ️ Parser tidak menemukan kandidat tanggal pada label. Silakan pilih tanggal secara manual pada form.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Slate700
                         )
                     }
                 }
@@ -524,15 +743,18 @@ private fun CandidateCard(
     val formatter = DateTimeFormatter.ofPattern("dd MMMM yyyy", Locale("id", "ID"))
     val formattedDateStr = try { candidate.date.format(formatter) } catch (e: Exception) { candidate.date.toString() }
 
-    ElevatedCard(
+    val isExpiry = candidate.context == DateContext.EXPIRY
+
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-        )
+        shape = RoundedCornerShape(12.dp),
+        color = CardSurface,
+        border = BorderStroke(1.dp, if (isSelected) PrimaryTeal else CardBorder),
+        shadowElevation = 0.dp
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.medium),
-            verticalArrangement = Arrangement.spacedBy(Spacing.extraSmall)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -541,85 +763,117 @@ private fun CandidateCard(
             ) {
                 Text(
                     text = formattedDateStr,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = Slate900
+                    )
                 )
 
                 // Context Badge
-                val (contextLabel, contextColor) = when (candidate.context) {
-                    DateContext.EXPIRY -> "Kedaluwarsa (EXP)" to MaterialTheme.colorScheme.primary
-                    DateContext.PRODUCTION -> "Produksi (MFG)" to MaterialTheme.colorScheme.tertiary
-                    DateContext.UNKNOWN -> "Konteks Tidak Diketahui" to MaterialTheme.colorScheme.outline
+                val (contextLabel, bgColor, borderColor, textColor) = when (candidate.context) {
+                    DateContext.EXPIRY -> Quadruple("Kedaluwarsa (EXP)", NormalBg, NormalBorder, NormalText)
+                    DateContext.PRODUCTION -> Quadruple("Produksi (MFG)", SurfaceVariantLight, CardBorder, Slate500)
+                    DateContext.UNKNOWN -> Quadruple("Konteks Tidak Diketahui", SurfaceVariantLight, CardBorder, Slate500)
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = contextColor.copy(alpha = 0.15f)
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(bgColor)
+                        .border(1.dp, borderColor, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = contextLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = contextColor,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp
+                        ),
+                        color = textColor
                     )
                 }
             }
 
             Text(
-                text = "Teks mentah: \"${candidate.rawText}\" | Format: ${candidate.matchedFormat}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = "Teks mentah \"${candidate.rawText}\" · ${candidate.matchedFormat} · Keyakinan ${when(candidate.confidence) { CandidateConfidence.HIGH -> "tinggi"; CandidateConfidence.MEDIUM -> "sedang"; CandidateConfidence.LOW -> "rendah" }}",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = Slate500,
+                    fontSize = 12.sp
+                )
             )
 
-            // Confidence indicator
-            val confidenceText = when (candidate.confidence) {
-                CandidateConfidence.HIGH -> "Keyakinan: Tinggi"
-                CandidateConfidence.MEDIUM -> "Keyakinan: Sedang"
-                CandidateConfidence.LOW -> "Keyakinan: Rendah"
-            }
-            Text(
-                text = confidenceText,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline
-            )
-
-            // Context warnings
-            if (candidate.context == DateContext.PRODUCTION) {
-                Text(
-                    text = "⚠️ Ini adalah TANGGAL PRODUKSI, bukan tanggal kedaluwarsa.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error
-                )
+            // Warning Box matching screenshot
+            val warningMessage = when {
+                candidate.context == DateContext.PRODUCTION -> "Ini tanggal produksi, bukan kedaluwarsa."
+                candidate.warnings.isNotEmpty() -> candidate.warnings.first()
+                else -> null
             }
 
-            candidate.warnings.forEach { warning ->
-                Text(
-                    text = "⚠️ $warning",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error
-                )
+            val infoMessage = if (candidate.rawText.length == 6 && !candidate.rawText.contains(Regex("[/-]"))) {
+                "Format 6 digit tanpa pemisah, diasumsikan ${candidate.date.monthValue}/${candidate.date.dayOfMonth}/${candidate.date.year}. Tanggal lebih akhir dalam pasangan."
+            } else null
+
+            val displayWarning = infoMessage ?: warningMessage
+
+            if (displayWarning != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(WarningBg)
+                        .border(1.dp, WarningBorder, RoundedCornerShape(8.dp))
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = displayWarning,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = WarningText,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp
+                        )
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(4.dp))
 
             if (isSelected) {
-                FilledTonalButton(
-                    onClick = onSelect,
-                    modifier = Modifier.align(Alignment.End)
-                ) {
-                    Text("✓ Tanggal Terpilih")
-                }
-            } else {
                 Button(
                     onClick = onSelect,
-                    modifier = Modifier.align(Alignment.End)
+                    modifier = Modifier.align(Alignment.End),
+                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                    shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text("Gunakan Tanggal Ini")
+                    Text("✓ Tanggal Terpilih", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
+                }
+            } else {
+                if (isExpiry) {
+                    Button(
+                        onClick = onSelect,
+                        modifier = Modifier.align(Alignment.End),
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryTeal),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text("Gunakan Tanggal Ini", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = onSelect,
+                        modifier = Modifier.align(Alignment.End),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, CardBorder),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Slate700)
+                    ) {
+                        Text("Gunakan Tanggal Ini", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
+                    }
                 }
             }
         }
     }
 }
+
+private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
 private fun createTempImageUri(context: Context): Uri {
     val tempFile = File.createTempFile(

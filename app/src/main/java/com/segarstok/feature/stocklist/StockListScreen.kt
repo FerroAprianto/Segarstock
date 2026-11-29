@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,6 +37,9 @@ fun StockListScreen(
 
     val categories = listOf("Semua", "Frozen Food", "Roti / Bakery", "Minuman Kemasan", "Makanan Ringan / Snack", "Lainnya")
     val statuses = listOf("Semua", "Tersedia", "Terjual")
+
+    var categoryExpanded by remember { mutableStateOf(false) }
+    var statusExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = CanvasBackground,
@@ -86,14 +88,20 @@ fun StockListScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(innerPadding),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
+
+            var localQuery by remember(uiState.searchQuery) { mutableStateOf(uiState.searchQuery) }
 
             // Search bar
             OutlinedTextField(
-                value = uiState.searchQuery,
-                onValueChange = { viewModel.onSearchQueryChange(it) },
+                value = localQuery,
+                onValueChange = { newValue ->
+                    localQuery = newValue
+                    viewModel.onSearchQueryChange(newValue)
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
@@ -118,93 +126,132 @@ fun StockListScreen(
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp)
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Category Filter Chips
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp)
+            // Category & Status Dropdown Filters Row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(categories) { cat ->
-                    val selected = uiState.selectedCategory == cat
-                    FilterChip(
-                        selected = selected,
-                        onClick = { viewModel.onCategoryChange(cat) },
-                        label = {
-                            Text(
-                                text = cat,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                    fontSize = 13.sp
-                                )
-                            )
-                        },
-                        shape = RoundedCornerShape(50.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = PrimaryTeal,
-                            selectedLabelColor = Color.White,
-                            containerColor = CardSurface,
-                            labelColor = Slate700
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = selected,
-                            selectedBorderColor = PrimaryTeal,
-                            borderColor = CardBorder,
-                            borderWidth = 1.dp,
-                            selectedBorderWidth = 0.dp
+                // Kategori Dropdown
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Kategori",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
+                            color = Slate700
                         )
                     )
+
+                    ExposedDropdownMenuBox(
+                        expanded = categoryExpanded,
+                        onExpandedChange = { categoryExpanded = !categoryExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        val displayCategory = if (uiState.selectedCategory == "Semua") "Semua kategori" else uiState.selectedCategory
+                        OutlinedTextField(
+                            value = displayCategory,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = CardSurface,
+                                unfocusedContainerColor = CardSurface,
+                                focusedBorderColor = PrimaryTeal,
+                                unfocusedBorderColor = CardBorder
+                            ),
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(),
+                            singleLine = true
+                        )
+
+                        ExposedDropdownMenu(
+                            expanded = categoryExpanded,
+                            onDismissRequest = { categoryExpanded = false }
+                        ) {
+                            categories.forEach { cat ->
+                                DropdownMenuItem(
+                                    text = { Text(if (cat == "Semua") "Semua kategori" else cat) },
+                                    onClick = {
+                                        viewModel.onCategoryChange(cat)
+                                        categoryExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Status Dropdown
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Status",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
+                            color = Slate700
+                        )
+                    )
+
+                    ExposedDropdownMenuBox(
+                        expanded = statusExpanded,
+                        onExpandedChange = { statusExpanded = !statusExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        val displayStatus = when (uiState.selectedStatus) {
+                            "Semua" -> "Semua status"
+                            "Terjual / Dipakai" -> "Terjual"
+                            else -> uiState.selectedStatus
+                        }
+                        OutlinedTextField(
+                            value = displayStatus,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = statusExpanded) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = CardSurface,
+                                unfocusedContainerColor = CardSurface,
+                                focusedBorderColor = PrimaryTeal,
+                                unfocusedBorderColor = CardBorder
+                            ),
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(),
+                            singleLine = true
+                        )
+
+                        ExposedDropdownMenu(
+                            expanded = statusExpanded,
+                            onDismissRequest = { statusExpanded = false }
+                        ) {
+                            statuses.forEach { st ->
+                                DropdownMenuItem(
+                                    text = { Text(if (st == "Semua") "Semua status" else st) },
+                                    onClick = {
+                                        val mapped = if (st == "Terjual") "Terjual / Dipakai" else st
+                                        viewModel.onStatusChange(mapped)
+                                        statusExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
-
-            // Status Filter Chips
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp)
-            ) {
-                items(statuses) { st ->
-                    val selected = uiState.selectedStatus == st ||
-                            (st == "Terjual" && uiState.selectedStatus == "Terjual / Dipakai")
-                    FilterChip(
-                        selected = selected,
-                        onClick = {
-                            val mapped = if (st == "Terjual") "Terjual / Dipakai" else st
-                            viewModel.onStatusChange(mapped)
-                        },
-                        label = {
-                            Text(
-                                text = st,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                    fontSize = 13.sp
-                                )
-                            )
-                        },
-                        shape = RoundedCornerShape(50.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = PrimaryTeal,
-                            selectedLabelColor = Color.White,
-                            containerColor = CardSurface,
-                            labelColor = Slate700
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = selected,
-                            selectedBorderColor = PrimaryTeal,
-                            borderColor = CardBorder,
-                            borderWidth = 1.dp,
-                            selectedBorderWidth = 0.dp
-                        )
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             if (uiState.isLoading) {
                 LoadingStateContainer()
@@ -224,7 +271,7 @@ fun StockListScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(bottom = 100.dp)
                 ) {
                     items(uiState.batches) { item ->
@@ -239,13 +286,13 @@ fun StockListScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onNavigateToBatchDetail(item.id) },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(16.dp),
                             color = CardSurface,
                             border = BorderStroke(1.dp, CardBorder)
                         ) {
                             Column(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 // Row 1: Product name + status badge
                                 Row(

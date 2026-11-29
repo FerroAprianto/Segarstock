@@ -48,14 +48,12 @@ class ReduceStockQuantityUseCaseTest {
     }
 
     @Test
-    fun reduceQuantity_fullConsumption_updatesQuantityToZeroAndAutoSwitchesToSoldOrUsed() = runTest {
+    fun reduceQuantity_fullConsumption_deletesBatch() = runTest {
         val result = reduceStockQuantityUseCase(insertedId, 10.0)
 
         assertTrue(result.isSuccess)
         val fetched = fakeRepository.getBatchByIdDirect(insertedId)
-        assertNotNull(fetched)
-        assertEquals(0.0, fetched!!.quantity, 0.001)
-        assertEquals(BatchStatus.SOLD_OR_USED, fetched.status)
+        assertNull(fetched)
     }
 
     @Test

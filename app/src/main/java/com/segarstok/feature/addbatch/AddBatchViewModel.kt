@@ -58,7 +58,8 @@ class AddBatchViewModel(
     }
 
     fun onQuantityChange(qty: String) {
-        _uiState.value = _uiState.value.copy(quantity = qty, errorMessage = null)
+        val filtered = qty.filter { it.isDigit() }
+        _uiState.value = _uiState.value.copy(quantity = filtered, errorMessage = null)
     }
 
     fun onUnitChange(unit: String) {
@@ -182,7 +183,7 @@ class AddBatchViewModel(
         }
 
         if (qtyDouble == null || qtyDouble <= 0) {
-            _uiState.value = currentState.copy(errorMessage = "Jumlah stok harus berupa angka lebih besar dari 0")
+            _uiState.value = currentState.copy(errorMessage = "Jumlah stok harus berupa angka bulat lebih besar dari 0")
             return
         }
 

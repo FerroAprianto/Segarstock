@@ -690,7 +690,7 @@ private fun ReduceQuantityDialog(
 
                 OutlinedTextField(
                     value = reduceAmountStr,
-                    onValueChange = { reduceAmountStr = it },
+                    onValueChange = { reduceAmountStr = it.filter { c -> c.isDigit() } },
                     label = { Text("Jumlah Terjual / Dipakai (${batch.unit})") },
                     singleLine = true
                 )
@@ -703,7 +703,7 @@ private fun ReduceQuantityDialog(
                     )
                     if (remainingAfter == 0.0) {
                         Text(
-                            text = "Stok akan habis (0 ${batch.unit}). Status otomatis menjadi 'Terjual / Dipakai'.",
+                            text = "Stok akan habis (0 ${batch.unit}). Batch akan otomatis dihapus.",
                             style = MaterialTheme.typography.labelSmall,
                             color = WarningText
                         )
@@ -915,7 +915,7 @@ private fun EditBatchBottomSheet(
             // Jumlah Stok *
             OutlinedTextField(
                 value = quantityStr,
-                onValueChange = { quantityStr = it },
+                onValueChange = { quantityStr = it.filter { c -> c.isDigit() } },
                 label = { Text("Jumlah Stok *") },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
